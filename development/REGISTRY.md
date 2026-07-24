@@ -28,7 +28,7 @@ proposal/spec/plan/report files (`<kind>-<NNNN>-<kebab-slug>`); single-kind docu
 consume one number. ADRs are no longer registered here: they number independently in
 `development/ADRs/` (index: `ADRs/README.md`); the former ADR rows 043–048 remapped to
 ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
-**Next free number: 0056.**
+**Next free number: 0058.**
 
 | NNNN | slug | kinds | status |
 |---|---|---|---|
@@ -77,6 +77,8 @@ ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
 | 0053 | project-rename-icon-sc | spec + plan + report | executed |
 | 0054 | work-unit-folders | spec + plan + report | this work unit |
 | 0055 | push-guardrail-relaxation | report | owner-directed config change (plan ad hoc, not committed); both configs applied 2026-07-22, pending merge |
+| 0056 | pin-discipline-verification | proposal | proposed (slug was `lock-constraints-consistency` pre-graduation, renamed 2026-07-24 when scope widened to include floors testing; nothing merged under the old name) |
+| 0057 | python-floor-3-12 | proposal | proposed (owner-directed 2026-07-24; sequenced after 0056) |
 
 **Slug rename (work 0052, TD-52.3):** 0052's slug was `parallel-verification-gates`
 until 2026-07-17 — the name under which its proposal, spec and plan were merged to main, and
