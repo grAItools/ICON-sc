@@ -58,7 +58,7 @@ Two of these deserve emphasis:
    green (the `locked` job installs the new lock, the `constraints` job installs the old
    pins), so the drift is invisible until behavior differs between them.
 2. **The docs build gets the TD-27.2 pinned sphinx by coincidence.** `docs.yml` installs from
-   the lock (`uv sync --frozen`) on python 3.10, which happens to select the 8.1.3 fork. A
+   the lock (`uv sync --frozen`) on Python 3.10, which happens to select the 8.1.3 fork. A
    workflow bump to 3.12 would build the published site with sphinx 9.x — a signed-off pin
    bypassed with no reviewable version-line change anywhere.
 
@@ -146,11 +146,11 @@ Design points, each load-bearing:
   command-line requirement resolves to the lowest version ever published (pytest 2.x-class
   breakage); the tooling is therefore requested at the dev-group floors, which incidentally
   puts those floors under test too.
-- **Python 3.10 only.** The floors are coherent only at the python floor: `numpy==1.23.3`
+- **Python 3.10 only.** The floors are coherent only at the Python floor: `numpy==1.23.3`
   ships no cp312 wheels, so a 3.12 floors leg would fail on wheel availability, not on any
   real compatibility claim. (The `>=` floors implicitly mean "at the oldest supported
-  python"; testing floors on newer pythons requires per-python floors, which is scope creep
-  with no current consumer.)
+  Python"; testing floors on newer Python versions requires per-version floors, which is
+  scope creep with no current consumer.)
 - **`--prerelease=allow` stays on** (gt4py → `dace>=2.0.0a3`), mirroring the workspace
   setting.
 - **On-the-fly first, committed floors-lock as escalation.** Transitives still resolve to
@@ -177,13 +177,13 @@ Design points, each load-bearing:
   baseline table; the floors job documented as CI-side coverage (keep-current rule — same
   PR).
 
-### Interaction with proposal 0057 (python floor → 3.12; owner-directed 2026-07-24)
+### Interaction with proposal 0057 (Python floor → 3.12; owner-directed 2026-07-24)
 
-The owner has directed dropping support for python < 3.12 — registered as proposal 0057,
+The owner has directed dropping support for Python < 3.12 — registered as proposal 0057,
 sequenced **after** this unit, because the migration is precisely the event these
 instruments exist to audit (pins and lock move together, each move a registered decision,
 checker green on both sides; the floors job then proves the *bumped* floors on 3.12). This
-unit stays python-floor-agnostic by construction: the primary environment and the matrix
+unit stays Python-floor-agnostic by construction: the primary environment and the matrix
 are data (`# check-env:` headers), the floors job's interpreter is "the `requires-python`
 floor", and 0057's execution updates both plus removes the checker's then-dead `tomli`
 fallback. Nothing in Item A/B semantics changes when the floor moves.
@@ -201,7 +201,7 @@ with its TD reference. The checker's failure message states these three options 
 ### Retire `constraints/` and make `uv.lock` the single source
 
 The maximal form of the redundancy argument: delete `constraints/*.txt`, install every
-environment from the lock (`uv sync --locked [--extra gpu]`, matrixed over python
+environment from the lock (`uv sync --locked [--extra gpu]`, matrixed over Python
 versions), generate any plain-text per-target pin file with `uv export`, and relocate the
 "changing a pin is a trunk decision" boundary to `uv.lock` + the `references/lock.toml`
 rationale ledger. Attractive on capability grounds — uv genuinely covers each individual
@@ -215,7 +215,7 @@ job — but rejected on four grounds, the first two factual, verified against `u
    GPU pin* 13.6.0 → 14.1.1 with no reviewable version-line change anywhere — the exact
    silent-drift class this unit exists to make visible, performed once at migration time
    and ratified by deleting the evidence.
-2. **A locked python matrix changes coverage rather than preserving it.** The lock forks on
+2. **A locked Python matrix changes coverage rather than preserving it.** The lock forks on
    `python_full_version`: a 3.12 locked leg installs jax 0.10.2, sphinx 9.1.0, myst-parser
    5.1.0, docutils 0.22.4 — versions the pins record as *not* the tested set — while the
    coverage the constraints matrix actually provides (the **pinned** set proven on 3.12)
@@ -297,9 +297,9 @@ lower-bound.")
 - **Retiring `constraints/`** — evaluated and rejected above; re-proposable once Item A has
   held the two artifacts verifiably equal (see §Alternatives).
 - Promoting secondary-environment warnings to hard failures — the ≥3.11 lock story is now
-  proposed to be decided wholesale by 0057 (python floor → 3.12), whose execution turns
+  proposed to be decided wholesale by 0057 (Python floor → 3.12), whose execution turns
   every one of those warnings into an explicit pin decision.
-- **The python-floor migration itself** — owner-directed, registered as proposal 0057,
+- **The Python-floor migration itself** — owner-directed, registered as proposal 0057,
   sequenced after this unit (see §Interaction above). Folding it in here would break this
   unit's zero-version-moves acceptance criterion and un-sequence the audit.
 - Adopting `[tool.uv] constraint-dependencies`; the committed floors-lock variant (D2
@@ -361,8 +361,8 @@ Import-linter contracts unaffected (`2 kept, 0 broken`). (Mandatory section per
 ## Expected outcome
 
 The review-protocol tripwire on pins gains a mechanical counterpart — lock↔constraints
-drift becomes a red gate the day it happens (the icon4py-0.3.0 scenario, the docs-python
-bump scenario) instead of an archaeology finding; today's real divergences stop being
+drift becomes a red gate the day it happens (the icon4py-0.3.0 scenario, the docs-build
+Python-bump scenario) instead of an archaeology finding; today's real divergences stop being
 invisible and become registered decisions; and the declared lower bounds move from
 documentary to enforced, closing the discipline's one genuine coverage gap.
 

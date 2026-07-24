@@ -1,8 +1,8 @@
-**Status:** proposed (owner-directed 2026-07-24: drop support for every python < 3.12).
+**Status:** proposed (owner-directed 2026-07-24: drop support for any Python version < 3.12).
 Sequenced **after** 0056 — the migration is the first real customer of 0056's instruments
 (the lock↔constraints checker audits the pin moves; the floors job proves the new floors).
 
-# 0057 — Raise the python floor to 3.12
+# 0057 — Raise the Python floor to 3.12
 
 **After:** 0056 · **Architecture:** n/a (platform/support policy; no `icon_sc.*` API change) · **Policies:** `policies/verification-gates.md` (baselines), `policies/coding-conventions.md` (target version)
 
@@ -17,7 +17,7 @@ under 0056's checker.
 ## Why
 
 Owner decision (2026-07-24), and the timing is right on the merits: CPython 3.10 reaches
-end-of-life 2026-10; the lock's python forks (jax, sphinx, myst-parser, docutils, numpy,
+end-of-life 2026-10; the lock's Python forks (jax, sphinx, myst-parser, docutils, numpy,
 scipy each resolved 2–3× across `python_full_version` splits) collapse to a single
 resolution per package; ruff/mypy targets move to `py312`/`3.12` unlocking modern syntax
 (PEP 695 type parameters, `Self` without gymnastics); and the 3.12 story stops being the
@@ -43,11 +43,11 @@ half-tested secondary environment 0056 has to warn about — it becomes the only
    before merge.
 4. **Floors move where cp312 wheels demand it:** `numpy>=1.23.3` → `>=1.26` (1.26.0 is the
    first numpy with 3.12 wheels); `cftime` and `netcdf4` floors rise to their first
-   cp312-wheel releases (≈1.6.3 / ≈1.6.5 — exact values verified at spec time). Pure-python
+   cp312-wheel releases (≈1.6.3 / ≈1.6.5 — exact values verified at spec time). Pure-Python
    floors (`xarray>=2024.1`, `pint>=0.23`, `array-api-compat>=1.4`) and `cffi>=1.16`
    (3.12-capable) can stand. 0056's floors job then runs on 3.12 against the new floors —
    the proof the bumped claims are real.
-5. **CI/docs:** every workflow currently requesting python 3.10 (`test-cpu.yml` locked /
+5. **CI/docs:** every workflow currently requesting Python 3.10 (`test-cpu.yml` locked /
    examples / core-standalone, `test-gpu.yml`, `test-mpi.yml`, `docs.yml`) moves to 3.12;
    the constraints matrix `["3.10","3.12"]` → `["3.12", <newest supported>]` (decision
    point below). The docs build's sphinx follows the decision in item 2.
@@ -73,12 +73,12 @@ version-neutral; this unit's PR carries every version move, each tied to its TD 
 
 Items 1–6 above; the TD set for the pin moves (including TD-27.2 supersession); the full
 gate run under the 3.12 locked environment with baselines updated
-(`policies/verification-gates.md` keep-current rule); `envs/` and README python-version
+(`policies/verification-gates.md` keep-current rule); `envs/` and README Python-version
 mentions swept.
 
 ## Out of scope
 
-- gt4py/icon4py pin changes (the pair stays 1.1.10/0.2.0 — nothing about the python floor
+- gt4py/icon4py pin changes (the pair stays 1.1.10/0.2.0 — nothing about the Python floor
   forces it, and it remains a separate trunk decision).
 - The upper bound (`<3.15`, gt4py-derived) and any GPU-runner work (0020).
 - Adding a 3.13/3.14 support claim beyond what the chosen CI matrix actually tests.
@@ -105,9 +105,9 @@ change this unit exists to make; no `icon_sc.*` signature changes. (Restated at 
 
 - **D1 — pin strategy for the collapsing forks** (item 2): bump pins to the 3.12-resolved
   versions (recommended — they become the tested reality; keeping jax 0.6.2 on a 3.12-only
-  project means constraining the lock down to a version chosen for a python we no longer
-  support) vs constrain the lock down to today's pins.
-- **D2 — CI python matrix**: `["3.12"]` alone vs `["3.12","3.14"]` (recommended: keep a
+  project means constraining the lock down to a version chosen for a Python version we no
+  longer support) vs constrain the lock down to today's pins.
+- **D2 — CI Python matrix**: `["3.12"]` alone vs `["3.12","3.14"]` (recommended: keep a
   two-point matrix; the second point is the forward-compatibility canary the 3.10/3.12
   matrix used to provide).
 - **D3 — timing**: immediately after 0056 merges (recommended; 3.10 EOL is 2026-10) vs
