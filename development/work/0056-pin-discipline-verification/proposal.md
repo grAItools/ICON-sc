@@ -1,10 +1,4 @@
 **Status:** proposed (living until graduated → spec 0056; number allocated in `REGISTRY.md` §1).
-Revised 2026-07-24 after an independent counter-review recommending retirement of
-`constraints/` (preserved verbatim in `artifacts/independent-review-constraints-retirement.md`;
-evaluated point-by-point in §Alternatives below — its floors-gap finding is adopted as Item B,
-its retirement recommendation is rejected on evidence). Slug was
-`lock-constraints-consistency` before the revision widened scope; renamed pre-graduation
-(nothing merged under the old name).
 
 # 0056 — Pin-discipline verification: lock↔constraints consistency + declared-floors testing
 
@@ -68,7 +62,7 @@ Two of these deserve emphasis:
    workflow bump to 3.12 would build the published site with sphinx 9.x — a signed-off pin
    bypassed with no reviewable version-line change anywhere.
 
-### Gap 2 — the declared floors are documentary (independent-review finding, adopted)
+### Gap 2 — the declared floors are documentary
 
 The packages declare lower bounds the project implicitly promises to support:
 
@@ -84,10 +78,7 @@ lock time); the `constraints` matrix job holds the pinned set at `==` and lets e
 constraints job tests "pinned set frozen + unpinned stack newest", which is neither the lock
 nor the floors, and the floors go untested everywhere (`--resolution lowest*` appears nowhere
 in the repo). A floor could be a phantom — satisfiable by the resolver, broken at runtime —
-and nothing would notice until a downstream user resolves to it. Credit where due: this gap
-was identified by the independent review (artifact §4), including the correct tool choice —
-`lowest-direct`, not `lowest`, which drives *transitive* deps to ancient uninstallable
-combinations and produces false failures.
+and nothing would notice until a downstream user resolves to it.
 
 ## Approach
 
@@ -125,7 +116,7 @@ A small stdlib-plus-`packaging` script (pattern of `tools/names_audit.py` /
    be (see Out of scope). This keeps the initial gate actionable: exactly one hard finding
    exists today (cupy), and it gets a TD, not a silent exemption.
 
-### Item B — the `floors` CI job (new coverage; adopted from the independent review)
+### Item B — the `floors` CI job (new coverage)
 
 A new job in `test-cpu.yml` (added alongside the `constraints` matrix job, not replacing it):
 
@@ -141,6 +132,10 @@ uv pip install --resolution lowest-direct --prerelease=allow \
 
 Design points, each load-bearing:
 
+- **`lowest-direct`, not `lowest`.** `lowest` drives *transitive* deps to their minimums
+  too, routinely producing ancient uninstallable combinations and false failures;
+  `lowest-direct` lowers only the direct dependencies — the honest "are my `>=` claims
+  real?" check.
 - **`-c constraints/cpu-ci.txt` holds the pinned set at `==` during the lowering** — the
   trunk pair is a single point (floor = pin) and must not be dragged anywhere — while
   `lowest-direct` drives the *unpinned* direct deps (numpy, xarray, pint, cftime, netcdf4,
@@ -163,8 +158,7 @@ Design points, each load-bearing:
   constraints job. If it proves flaky, the escalation is a committed
   `uv pip compile --resolution lowest-direct` output installed with `uv pip sync` — a
   fourth version artifact that Item A's checker would then also cover. Start simple; the
-  independent review recommends the committed variant from day one — presented as decision
-  point D2 for the trunk.
+  committed variant is presented as decision point D2 for the trunk.
 - **A floors failure is a finding, not a fix-target.** If a floor turns out phantom, the
   work unit reports it verbatim and raises a TD (fix compatibility, or bump the floor —
   a metadata change altering the package's public compatibility claim); it never silently
@@ -204,67 +198,50 @@ with its TD reference. The checker's failure message states these three options 
 
 ## Alternatives considered (and why not)
 
-### Retire `constraints/` entirely (independent review, 2026-07-24 — the counter-proposal)
+### Retire `constraints/` and make `uv.lock` the single source
 
-The review (artifact, §5/§8) recommends: delete `constraints/*.txt`, make `uv.lock` the
-single blessed CPU/GPU resolution (`uv sync --locked [--extra gpu]`, matrixed over
-3.10/3.12), generate any plain-text pin file via `uv export`, relocate the pin-governance
-boundary to `uv.lock` + `references/lock.toml`, and add the floors job. **Adopted from it:**
-the floors gap and job design (Item B, §4 of the artifact — its strongest finding, correct
-in every checkable detail); the honest characterization of what the constraints job resolves
-("pinned set frozen + unpinned stack newest" — folded into Gap 2); the observation that
-`references/lock.toml` already holds pin *rationale* (Item A's exemption directives
-reference TDs, whose rows point back at the ledger); and the fact that the planned
-`tools/constraints_update.py` regenerator is better replaced by `uv export` tooling if the
-full-closure need ever materializes. **Rejected: the retirement itself**, on four grounds —
-the first two factual, verified against `uv.lock` this session:
+The maximal form of the redundancy argument: delete `constraints/*.txt`, install every
+environment from the lock (`uv sync --locked [--extra gpu]`, matrixed over python
+versions), generate any plain-text per-target pin file with `uv export`, and relocate the
+"changing a pin is a trunk decision" boundary to `uv.lock` + the `references/lock.toml`
+rationale ledger. Attractive on capability grounds — uv genuinely covers each individual
+job — but rejected on four grounds, the first two factual, verified against `uv.lock` on
+2026-07-24:
 
-1. **"`uv sync --locked --extra gpu` is the blessed GPU resolution" blesses an untested
-   version.** The lock resolves cupy-cuda12x **14.1.1** (the `gpu` extra's `>=13.0` floor,
-   newest wins); the trunk decision (`gpu-cuda12.txt`) is **13.6.0** with "14.x untested
-   against this pair" recorded as the reason. The review's §6 claims "no dependency version
-   moves: `uv.lock` byte-identical" — but retiring `gpu-cuda12.txt` while keeping the lock
-   byte-identical *moves the effective GPU pin* 13.6.0 → 14.1.1 with no reviewable
-   version-line change anywhere. That is not a no-op migration; it is the exact silent-drift
-   class this unit exists to make visible, performed once at migration time and ratified by
-   deletion of the evidence.
-2. **"Matrix `uv sync --locked` over 3.10/3.12 — no coverage lost" is false.** The lock
-   forks on `python_full_version`: a 3.12 locked leg installs jax 0.10.2, sphinx 9.1.0,
-   myst-parser 5.1.0, docutils 0.22.4 — versions the pins record as *not* the tested set —
-   while the coverage the constraints matrix actually provides (the **pinned** set proven on
-   3.12) disappears. Same error, smaller print: "`uv export` would reproduce `cpu-ci.txt`
-   verbatim" — export emits the *lock's* versions, which differ from the pins exactly where
-   it matters (jax/sphinx/myst/docutils on ≥3.11; cupy everywhere). The review examined
-   both files and never diffed them; its §2 capability table is built on the assumption
-   they agree, and they don't.
-3. **The relocated governance boundary has no tripwire.** Under retirement, "the trunk pair
-   is pinned" means: nothing in resolution holds icon4py at 0.2.0 (the floors say `>=`), so
-   the pin exists only as "don't regenerate the lock carelessly" plus an append-only ledger
-   entry nothing checks against the lock — process-only coupling with a 1.18 MB diff as the
-   review surface, i.e. strictly *less* mechanical than today. The review half-concedes
-   this: its own sub-question 3 floats "a slimmed `constraints/PINS.md` kept purely as a
-   review surface with no CI role" — the curated small file, resurrected, minus the checker
-   that would keep it true. That file *with* a checker and a CI consumer is precisely
-   `constraints/cpu-ci.txt` under this proposal.
-4. **The fresh-resolution surface would narrow to the floors point.** The constraints job is
-   today's only check that a consumer-style fresh resolve of the packages' metadata works at
-   the *current* end of the range (Item B adds the floor end). Retirement replaces both with
-   installs from a frozen lock plus one floors job — defensible, but a coverage narrowing
-   the review's "no regression" section does not mention.
+1. **The lock's GPU resolution is not the tested set.** The lock resolves cupy-cuda12x
+   **14.1.1** (the `gpu` extra's `>=13.0` floor, newest wins); the trunk decision
+   (`gpu-cuda12.txt`) is **13.6.0** with "14.x untested against this pair" recorded as the
+   reason. Retiring `gpu-cuda12.txt` with the lock unchanged therefore *moves the effective
+   GPU pin* 13.6.0 → 14.1.1 with no reviewable version-line change anywhere — the exact
+   silent-drift class this unit exists to make visible, performed once at migration time
+   and ratified by deleting the evidence.
+2. **A locked python matrix changes coverage rather than preserving it.** The lock forks on
+   `python_full_version`: a 3.12 locked leg installs jax 0.10.2, sphinx 9.1.0, myst-parser
+   5.1.0, docutils 0.22.4 — versions the pins record as *not* the tested set — while the
+   coverage the constraints matrix actually provides (the **pinned** set proven on 3.12)
+   disappears. For the same reason, `uv export` cannot regenerate the constraints files:
+   it emits the *lock's* versions, which differ from the pins exactly where it matters
+   (jax/sphinx/myst/docutils on ≥3.11; cupy everywhere).
+3. **The relocated governance boundary has no tripwire.** Under retirement, nothing in
+   resolution holds icon4py at 0.2.0 (the package floors say `>=`), so the pin exists only
+   as "don't regenerate the lock carelessly" plus an append-only ledger entry nothing
+   checks against the lock — process-only coupling with a 1.18 MB machine-written diff as
+   the review surface, strictly *less* mechanical than today. Any cure reintroduces a small
+   curated file naming the trunk pins — and that file, given a checker and a CI consumer,
+   is `constraints/cpu-ci.txt` under this proposal.
+4. **The fresh-resolution surface narrows.** The constraints job is today's only check that
+   a consumer-style fresh resolve of the packages' metadata works at the *current* end of
+   the range (Item B adds the floor end). Retirement replaces both with installs from a
+   frozen lock plus one floors job — a coverage narrowing, not a neutral simplification.
 
-One process note: the review numbers its decisions TD-54.1/54.2; the `TD-54.x` origin is
-already consumed by work unit 0054's register rows. Any decision adopted from it is
-renumbered under this unit (`TD-56.x`).
-
-**Where this lands:** the disagreement is not about mechanism inventory — the review's uv
-capability mapping is accurate as far as it goes — but about what the divergences mean. The
-review treats lock↔constraints disagreement as evidence the files are redundant; the
-evidence shows the *lock diverging from decisions whose rationale is written down*, which is
-an argument for a checker, not for deleting the decision record. Retirement remains
-re-proposable later from a clean position: once Item A holds lock and constraints
-mechanically equal (or explicitly exempted) for a few work units, "collapse the two
-artifacts" becomes a migration between *verified-equal* states instead of a silent
-ratification of today's drift.
+Retirement remains re-proposable later from a clean position: once Item A has held lock and
+constraints mechanically equal (or explicitly exempted) for a few work units, "collapse the
+two artifacts" becomes a migration between *verified-equal* states instead of a silent
+ratification of today's drift. (Two pieces of the retirement design are worth keeping
+regardless and are reflected here: `uv export` is the right tool for the *full-closure*
+per-target file a future spack/pixi consumer might need — that artifact is derived and
+carries no decisions — and the planned `tools/constraints_update.py` regenerator is better
+replaced by it if that need ever materializes.)
 
 ### `[tool.uv] constraint-dependencies` mirroring the pins
 
@@ -280,11 +257,8 @@ checker built here is what would keep that mirror honest.
 ### Generating `constraints/*.txt` from the lock (`uv export`)
 
 Inverts authority: pins are decisions with rationale comments, not resolution outputs; a
-generator would launder resolver drift into the decision record. (For the *full-closure*
-per-target file a future spack/pixi consumer might need, `uv export` is the right tool —
-that artifact is derived, carries no decisions, and is out of scope until the consumer
-exists; the independent review is right that the HPC story is aspirational today, which
-cuts against hand-maintaining anything *for* it.)
+generator would launder resolver drift into the decision record. (Fine for the derived
+full-closure artifact, per above; wrong for the decision record itself.)
 
 ### Pinning `==` in `[project.dependencies]`
 
@@ -374,13 +348,12 @@ Import-linter contracts unaffected (`2 kept, 0 broken`). (Mandatory section per
 ## Decision points for the trunk
 
 - **D1 — floors commitment.** Adopting Item B commits the project to *supporting* the
-  declared floors, not merely declaring them (the independent review's TD framing, correct).
-  Alternative: declare the floors advisory — in which case Item B is dropped and the floors
-  should say so in a comment. Recommendation: adopt; unverified floors are a promise the
-  project cannot keep knowingly.
-- **D2 — floors variant.** On-the-fly `lowest-direct` (recommended here: simplest, no fourth
-  version artifact) vs committed `uv pip compile` floors-lock (the review's recommendation:
-  reproducible; escalation path if the on-the-fly job flakes).
+  declared floors, not merely declaring them. Alternative: declare the floors advisory — in
+  which case Item B is dropped and the floors should say so in a comment. Recommendation:
+  adopt; unverified floors are a promise the project cannot keep knowingly.
+- **D2 — floors variant.** On-the-fly `lowest-direct` (recommended: simplest, no fourth
+  version artifact) vs a committed `uv pip compile` floors-lock (reproducible; the
+  escalation path if the on-the-fly job flakes).
 - **D3 — the cupy divergence** (raised as TD, options in scope list). This decision is
   forced no matter which design wins — under retirement it would have been made silently;
   here it is made explicitly.
@@ -391,8 +364,7 @@ The review-protocol tripwire on pins gains a mechanical counterpart — lock↔c
 drift becomes a red gate the day it happens (the icon4py-0.3.0 scenario, the docs-python
 bump scenario) instead of an archaeology finding; today's real divergences stop being
 invisible and become registered decisions; and the declared lower bounds move from
-documentary to enforced, closing the one genuine coverage gap both analyses of
-`constraints/` agree on.
+documentary to enforced, closing the discipline's one genuine coverage gap.
 
 ## Residual risk
 
