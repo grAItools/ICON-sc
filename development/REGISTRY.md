@@ -23,9 +23,10 @@ is delivered ad hoc and never committed (the row says so). Numbers are strictly
 monotonic, never reused; gaps are never backfilled — 0015–0019 stay open forever. On a
 collision, the first-registered number wins and the latecomer takes the next free one.
 One number per work unit — four digits since work unit 0050, numeric values preserved
-from the three-digit scheme (TD-50.1, ADR-0006) — shared by its
-proposal/spec/plan/report files (`<kind>-<NNNN>-<kebab-slug>`); single-kind documents
-consume one number. ADRs are no longer registered here: they number independently in
+from the three-digit scheme (TD-50.1, ADR-0006) — shared by the
+proposal/spec/plan/report files in its `work/<NNNN>-<slug>/` folder (bare-kind filenames,
+TD-54.1/ADR-0007; formerly `<kind>-<NNNN>-<kebab-slug>`, bridged in §2d); single-kind
+documents consume one number. ADRs are no longer registered here: they number independently in
 `development/ADRs/` (index: `ADRs/README.md`); the former ADR rows 043–048 remapped to
 ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
 **Next free number: 0058.**

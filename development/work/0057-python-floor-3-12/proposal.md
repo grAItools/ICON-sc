@@ -28,15 +28,23 @@ half-tested secondary environment 0056 has to warn about — it becomes the only
 1. **Metadata:** root `requires-python = ">=3.10,<3.15"` → `">=3.12,<3.15"`; each package
    `>=3.10` → `>=3.12`. A published-compatibility-claim change on all three distributions —
    frozen-interface-class, TD-signed.
-2. **The lock regenerates and its ≥3.11 forks become the only resolutions.** The dev
-   environment moves to jax 0.10.2, sphinx 9.1.0, myst-parser 5.1.0, docutils 0.22.4,
-   numpy 2.4.6 — each contradicting a current `cpu-ci.txt` pin (jax==0.6.2, sphinx==8.1.3,
-   myst-parser==4.0.1, docutils==0.21.2). **Every one of these pins needs an explicit trunk
-   decision:** bump the pin to the 3.12-resolved version (and test it), or constrain the
-   lock down to the pin. The sphinx/myst/docutils set supersedes signed-off TD-27.2, so
-   those rows get formal supersession, not silent replacement. 0056's checker is the
-   audit: green before the migration, every divergence during it resolved by a registered
-   decision, green after with zero new exemptions.
+2. **The lock regenerates and its ≥3.11 forks become the only resolutions** (snapshot per
+   0056 §Problem Gap 1, dated 2026-07-24 — re-verify at spec time rather than trusting
+   either document's copy). The dev environment moves to jax 0.10.2, sphinx 9.1.0,
+   myst-parser 5.1.0 and docutils 0.22.4 — each contradicting a current `cpu-ci.txt` pin
+   (jax==0.6.2, sphinx==8.1.3, myst-parser==4.0.1, docutils==0.21.2) — and numpy moves
+   2.2.6 → 2.4.6, which has **no** pin: that move is governed by item 7's fp-risk
+   protocol, not by a pin decision. **Each of the four pin contradictions needs an
+   explicit trunk decision:** bump the pin to the 3.12-resolved version (and test it), or
+   constrain the lock down to the pin. TD-27.2 is a single row deciding sphinx **and**
+   myst-parser **and** docutils **and** furo plus the dev-group floors; the migration
+   touches only the first three, so it gets a **partial** supersession — new TD rows for
+   the sphinx/myst/docutils decisions with a register annotation on TD-27.2, while the
+   furo pin (single-resolution 2025.12.19, unmoved by the floor) and the dev-group floors
+   remain governed by it — never a wholesale `superseded(…)` that would orphan the live
+   furo decision. 0056's checker is the audit: green before the migration, every
+   divergence during it resolved by a registered decision, green after with zero new
+   exemptions.
 3. **This locked-3.12 combination has never run in CI.** The constraints matrix proved the
    *pinned* set on 3.12; the *locked* set on 3.12 (jax 0.10.2, sphinx 9.x, numpy 2.4.6) is
    unexercised. The full gate battery — including the data partitions — must pass under it
@@ -47,8 +55,11 @@ half-tested secondary environment 0056 has to warn about — it becomes the only
    floors (`xarray>=2024.1`, `pint>=0.23`, `array-api-compat>=1.4`) and `cffi>=1.16`
    (3.12-capable) can stand. 0056's floors job then runs on 3.12 against the new floors —
    the proof the bumped claims are real.
-5. **CI/docs:** every workflow currently requesting Python 3.10 (`test-cpu.yml` locked /
-   examples / core-standalone, `test-gpu.yml`, `test-mpi.yml`, `docs.yml`) moves to 3.12;
+5. **CI/docs:** every workflow currently requesting Python 3.10 (`lint.yml`,
+   `test-cpu.yml` locked / examples / core-standalone, `test-gpu.yml`, `test-mpi.yml`,
+   `docs.yml`) moves to 3.12 — `lint.yml` included: it runs `uv sync --locked`, which
+   errors outright once `requires-python` excludes its interpreter, and it hosts 0056's
+   pin checker;
    the constraints matrix `["3.10","3.12"]` → `["3.12", <newest supported>]` (decision
    point below). The docs build's sphinx follows the decision in item 2.
 6. **Tooling config:** ruff `target-version = "py310"` → `"py312"`; mypy
@@ -99,7 +110,9 @@ change this unit exists to make; no `icon_sc.*` signature changes. (Restated at 
 4. `pip install` metadata of all three packages refuses py3.11 and accepts py3.12
    (spot-checked in CI).
 5. Every version move in the PR maps to a `TD-PENDING`/`REGISTRY.md` §3 row; TD-27.2
-   formally superseded, not overwritten.
+   partially superseded per item 2 (sphinx/myst/docutils rows with a register annotation;
+   furo and the dev-group floors stay governed by it), never overwritten or
+   wholesale-superseded.
 
 ## Decision points for the trunk
 

@@ -14,8 +14,9 @@ verified* instead of asserted:
   agree with the trunk-decided pins in `constraints/*.txt`, failing the gate and CI on any
   unexplained divergence.
 - **Item B — floors:** a CI job that installs the packages with their declared `>=` lower
-  bounds actually honored (`uv pip install --resolution lowest-direct`), closing the gap
-  that today **no CI path tests the floors at all**.
+  bounds actually honored (`uv pip install --resolution lowest-direct`) — today **no CI
+  path tests any declared floor**. Item B covers the base (non-extra) floors; extras'
+  floors are recorded as an explicit limitation, not silently claimed (see Item B).
 
 Neither item changes any pin, any dependency bound, or the authority order: constraints
 files remain the decision record; the lock must conform or the divergence must carry an
@@ -28,8 +29,8 @@ explicit, trunk-visible exemption.
 The repo holds two artifacts that both name dependency versions with nothing comparing them:
 
 - `constraints/*.txt` — the curated, trunk-gated pin decisions ("the tested working set per
-  environment"; changing a version is a trunk decision, AGENTS.md; any change is an automatic
-  MAJOR review finding, `policies/review-protocol.md`).
+  environment"; changing a version is a trunk decision, AGENTS.md; any *version* change is
+  an automatic MAJOR review finding, `policies/review-protocol.md`).
 - `uv.lock` — the universal workspace resolution that `uv sync --locked` actually installs.
 
 The coupling between them is **process only**: `review-protocol.md` flags changes to each
@@ -40,10 +41,12 @@ lives in the cross-product of two files no diff covers. Inventory as of 2026-07-
 | Package | Pin | `uv.lock` resolves | Class |
 |---|---|---|---|
 | gt4py | 1.1.10 (`cpu-ci.txt`) | 1.1.10 (single) | agrees |
-| icon4py-* (8 dists) | 0.2.0 (`cpu-ci.txt`) | 0.2.0 (single) | agrees |
+| icon4py-* (6 of the 8 pinned dists present in the lock) | 0.2.0 (`cpu-ci.txt`) | 0.2.0 (single) | agrees |
+| icon4py-atmosphere-advection / -muphys | 0.2.0 (`cpu-ci.txt`) | **absent** — nothing in the workspace graph requires them | pinned-but-absent (informational class) |
+| **icon4py-standalone-driver** | **unpinned** | 0.2.0 (pulled by the dev `datatest` extra) | **coverage hole** — the one locked icon4py dist the pins don't govern (TD raised, In scope) |
 | icon-grid-generator | 0.3.2 (`cpu-ci.txt`) | 0.3.2 (single) | agrees |
 | furo | 2025.12.19 (`cpu-ci.txt`) | 2025.12.19 (single) | agrees |
-| **cupy-cuda12x** | **13.6.0** (`gpu-cuda12.txt`: "14.x untested against this pair") | **14.1.1** (single; pulled by the `gpu` extra, `>=13.0`) | **diverges outright** — `uv sync --extra gpu` installs the explicitly-untested major |
+| **cupy-cuda12x** | **13.6.0** (`gpu-cuda12.txt`: "14.x untested against this pair") | **14.1.1** (single; pulled by icon-sc-core's `gpu` extra, `>=13.0`) | **diverges outright** — any lock-driven GPU install (e.g. `uv sync --locked --package icon-sc-core --extra gpu`) gets the explicitly-untested major |
 | jax | 0.6.2 (`cpu-ci.txt`) | 0.6.2 for py<3.11, **0.10.2 for py≥3.11** | pin holds only on the 3.10 leg |
 | sphinx | 8.1.3 (`cpu-ci.txt`, TD-27.2 signed-off) | 8.1.3 for py<3.11, **9.0.4/9.1.0 above** | pin holds only on the 3.10 leg |
 | myst-parser / docutils | 4.0.1 / 0.21.2 (TD-27.2) | 4.0.1/0.21.2 for py<3.11, **5.1.0/0.22.4 above** | same shape |
@@ -64,7 +67,11 @@ Two of these deserve emphasis:
 
 ### Gap 2 — the declared floors are documentary
 
-The packages declare lower bounds the project implicitly promises to support:
+The packages declare lower bounds the project implicitly promises to support. These are
+the **base** (non-extra) floors; the optional extras declare more (`jax>=0.6.0`,
+`mpi4jax>=0.6.0`, `mpi4py>=3.1.5`, `ghex>=0.7.0`, `cupy-cuda12x>=13.0`, the `native`
+build stack, the gridgen/datatest sets), which Item B does **not** cover — a limitation
+stated where the claim is made, not discovered later:
 
 ```
 icon-sc-core:    numpy>=1.23.3  xarray>=2024.1  pint>=0.23  cftime>=1.6  netcdf4>=1.6
@@ -89,22 +96,45 @@ A small stdlib-plus-`packaging` script (pattern of `tools/names_audit.py` /
 
 1. **Parse** every `constraints/*.txt`: `name==version` lines (the only requirement form the
    files use), comments preserved for directives (below). Parse `uv.lock` (TOML —
-   `tomllib`, `tomli` fallback on py3.10) into `{name: [(version, resolution-markers)]}`.
+   `tomllib`; `tomli` on py3.10, declared in the dev group, not assumed transitively) into
+   `{name: [(version, resolution-markers)]}`. Package names on **both** sides are PEP
+   503-normalized before any matching (`netCDF4`, `myst_parser`, `myst-parser` are one
+   name — an unnormalized spelling must never demote a real divergence to "absent").
 2. **Target environments per file**, declared in the file itself via a header directive so
    the file stays self-describing, e.g.
-   `# check-env: python_version=3.10 sys_platform=linux platform_machine=x86_64` (repeatable;
-   `cpu-ci.txt` declares 3.10 **and** 3.12 — the versions its CI matrix actually tests;
-   `gpu-cuda12.txt` declares 3.10). Adding comment lines to constraints files is not a
-   version change and does not trip the review-protocol tripwire.
+   `# check-env: python_full_version=3.10.0 sys_platform=linux platform_machine=x86_64`
+   (repeatable; `cpu-ci.txt` declares 3.10 **and** 3.12 — the versions its CI matrix
+   actually tests; `gpu-cuda12.txt` declares 3.10). The checker expands each directive
+   into a **complete** PEP 508 marker environment (every variable packaging defines,
+   `python_version` derived from `python_full_version`) and evaluates markers against that
+   dict **only** — never as an overlay on packaging's host-interpreter defaults, which
+   would silently substitute the gate host's values (the lock's forks all key on
+   `python_full_version`; an overlay evaluation would report whatever Python happens to
+   run the checker). A marker referencing a variable the directive leaves undefined is a
+   hard error, not a host lookup. Adding comment lines to constraints files is not a
+   version change and does not trip the review-protocol version-change tripwire.
 3. **Evaluate**: for each pinned package and each declared environment, select the lock
-   entry whose `resolution-markers` match that environment (`packaging.markers`); the
-   selected version must equal the pin. A package pinned but absent from the lock is
-   reported (informational — e.g. a future `alps-gh200.txt` package outside the workspace
-   graph); a lock entry whose markers cannot be evaluated **fails loudly** rather than
-   passing silently.
-4. **Exemptions are inline, explained, and shrink-only.** A divergence is tolerated only by
-   a directive on the pin's own line:
-   `cupy-cuda12x==13.6.0  # lock-diverges: 14.1.1 (universal graph); GPU installs go through -c only — TD-56.x`
+   entry whose `resolution-markers` match that environment (`packaging.markers`); an entry
+   with **no** `resolution-markers` key matches every environment — uv omits the key when
+   the resolution is unforked, which is the common case (gt4py, the icon4py dists, and
+   cupy-cuda12x itself). The selected version must equal the pin. A package that has lock
+   entries but **none matching** a declared environment is a hard error, never
+   informational; only a name absent from the lock entirely is informational ("pinned but
+   absent" — a pinned package nothing in the workspace graph requires, like the icon4py
+   advection/muphys granules today or a future `alps-gh200.txt` entry). A lock entry whose
+   markers cannot be evaluated **fails loudly** rather than passing silently. One reverse
+   check exists: any locked dist whose normalized name matches a pinned family prefix
+   (`icon4py-*`, declared in the file header) but has no pin of its own is reported
+   (informational) — this is what surfaces the icon4py-standalone-driver coverage hole
+   instead of leaving it structurally invisible.
+4. **Exemptions are explained, adjacent, and shrink-only.** A divergence is tolerated only
+   by a standalone comment directive on the line immediately **above** the pin it governs —
+   pin lines themselves are never edited, so acceptance criterion 6 and the
+   version-change tripwire stay clean:
+   ```
+   # lock-diverges: uv.lock resolves 14.1.1 (universal graph); GPU installs go through -c only — TD-56.x
+   cupy-cuda12x==13.6.0
+   ```
    Every exemption must carry a rationale and a TD reference (a dangling reference is itself
    a finding); the checker prints the current exemption count and the count may only shrink
    (the ruff `D`-baseline pattern, `pyproject.toml` — same discipline, same rationale).
@@ -153,6 +183,10 @@ Design points, each load-bearing:
   scope creep with no current consumer.)
 - **`--prerelease=allow` stays on** (gt4py → `dace>=2.0.0a3`), mirroring the workspace
   setting.
+- **Base floors only.** The job installs no extras, so extras' floors (`jax`, `mpi4jax`,
+  `mpi4py`, `ghex`, `cupy`, the `native` build stack, gridgen/datatest) stay untested — a
+  recorded limitation, not a closed gap. Extending the job to the CPU-importable extras is
+  a follow-up decision, never an implicit claim.
 - **On-the-fly first, committed floors-lock as escalation.** Transitives still resolve to
   newest, so the job has the same (narrower) PyPI-drift nondeterminism as the existing
   constraints job. If it proves flaky, the escalation is a committed
@@ -201,8 +235,9 @@ with its TD reference. The checker's failure message states these three options 
 ### Retire `constraints/` and make `uv.lock` the single source
 
 The maximal form of the redundancy argument: delete `constraints/*.txt`, install every
-environment from the lock (`uv sync --locked [--extra gpu]`, matrixed over Python
-versions), generate any plain-text per-target pin file with `uv export`, and relocate the
+environment from the lock (`uv sync --locked`, plus `--package icon-sc-core --extra gpu`
+for the GPU set — the root is a virtual project, so a bare `--extra gpu` errors; matrixed
+over Python versions), generate any plain-text per-target pin file with `uv export`, and relocate the
 "changing a pin is a trunk decision" boundary to `uv.lock` + the `references/lock.toml`
 rationale ledger. Attractive on capability grounds — uv genuinely covers each individual
 job — but rejected on four grounds, the first two factual, verified against `uv.lock` on
@@ -273,20 +308,27 @@ lower-bound.")
 
 - **Item A:** `tools/check_pin_consistency.py` with the semantics above, plus pytest
   coverage (fixture lockfiles + constraints files exercising: agreement, hard divergence,
-  marker forks, exemption directive, unevaluable marker, pin absent from lock) running in
-  the `fast` partition.
+  marker forks, markerless single-resolution entries, name normalization (`netCDF4` vs
+  `netcdf4`), exemption directive, unevaluable marker, undefined marker variable, pin
+  absent from lock) running in the `fast` partition.
 - `# check-env:` headers and the single initial `# lock-diverges:` exemption (cupy) added to
   the two constraints files — comment lines only; **zero version-line changes**.
 - **Item B:** the `floors` job in `test-cpu.yml` as specified (3.10, `lowest-direct`,
   `-c cpu-ci.txt`, explicit tooling floors, prerelease allowed).
 - Wiring into `tools/run_gate.py` and `lint.yml`; `policies/verification-gates.md` updated
   in the same PR.
-- `packaging>=24` added to the `dev` group as a lower bound (marker evaluation; ubiquitous
-  transitive, but the checker must not depend on it by accident) — a dev-dep addition in the
-  TD-27.2 class: raised as a `TD-PENDING` row, not slipped in.
+- `packaging>=24` and `tomli>=2.0; python_version < '3.11'` added to the `dev` group as
+  lower bounds (marker evaluation; TOML parsing on py3.10 — both are ubiquitous
+  transitives today, but the checker must not depend on either by accident) — dev-dep
+  additions in the TD-27.2 class: raised as a `TD-PENDING` row, not slipped in.
 - A `TD-PENDING` presenting the cupy divergence for trunk decision with the three options:
   constrain the lock to 13.6.0, bump the pin to 14.x after work 0020 (gpu-validation)
   proves it, or ratify a standing exemption while GPU installs remain `-c`-only.
+- A `TD-PENDING` proposing `icon4py-standalone-driver==0.2.0` be added to `cpu-ci.txt` —
+  the one locked icon4py dist the pins don't govern (pulled by the dev `datatest` extra);
+  a new member of the pinned set, not a bump, the same class prior units used for
+  driver/testing. Until decided, the coverage hole stays named in the inventory, not
+  silently closed by this unit.
 - If the floors job finds a phantom floor: report verbatim + `TD-PENDING` per floor
   (fix-compat vs bump-floor); no silent floor bumps.
 
@@ -304,6 +346,9 @@ lower-bound.")
   unit's zero-version-moves acceptance criterion and un-sequence the audit.
 - Adopting `[tool.uv] constraint-dependencies`; the committed floors-lock variant (D2
   escalation path, only if the on-the-fly job flakes).
+- Floors of the optional extras (`jax`, `mpi`, `gpu`, `native`, gridgen/datatest) — the
+  floors job installs no extras; extending coverage to the CPU-importable extras is a
+  follow-up.
 - A scheduled upstream-drift job (`uv lock --upgrade` dry-run / the layout-§5
   `constraints_update` concept) — the repository-layout policy already envisages it;
   separate unit when wanted.
@@ -324,11 +369,13 @@ Import-linter contracts unaffected (`2 kept, 0 broken`). (Mandatory section per
    the matched environment; with the divergence exempted by directive, exit zero and count
    the exemption. Both as pytest cases, not manual demonstration.
 2. **Marker fidelity:** the jax/sphinx fork shape (one pin, multiple lock entries split on
-   `python_full_version`) selects the correct entry per declared environment in tests; an
-   unevaluable marker fails loudly (test included).
-3. **Current tree passes Item A** with exactly one exemption (cupy) and the
-   secondary-environment warnings listed; the run is deterministic and completes in under
-   ~1 s.
+   `python_full_version`) selects the correct entry per declared environment in tests; a
+   markerless (unforked) entry matches every environment; an unevaluable marker or an
+   undefined marker variable fails loudly (tests included).
+3. **Current tree passes Item A** with exactly one exemption (cupy), two pinned-but-absent
+   informational notes (icon4py-atmosphere-advection / -muphys), one locked-but-unpinned
+   note (icon4py-standalone-driver, pending its TD), and the secondary-environment
+   warnings listed; the run is deterministic and completes in under ~1 s.
 4. **The floors job runs green on the declared floors** — or its failures are reported
    verbatim with a `TD-PENDING` per phantom floor; either outcome satisfies the criterion,
    silent floor bumps satisfy nothing. The job demonstrably installs the floors (the
@@ -363,8 +410,9 @@ Import-linter contracts unaffected (`2 kept, 0 broken`). (Mandatory section per
 The review-protocol tripwire on pins gains a mechanical counterpart — lock↔constraints
 drift becomes a red gate the day it happens (the icon4py-0.3.0 scenario, the docs-build
 Python-bump scenario) instead of an archaeology finding; today's real divergences stop being
-invisible and become registered decisions; and the declared lower bounds move from
-documentary to enforced, closing the discipline's one genuine coverage gap.
+invisible and become registered decisions; and the declared base-dependency lower bounds
+move from documentary to enforced, with extras' floors a named, registered limitation
+rather than an untested claim.
 
 ## Residual risk
 
@@ -372,9 +420,11 @@ documentary to enforced, closing the discipline's one genuine coverage gap.
   the lock's recorded `resolution-markers`, it does not re-run uv's resolution. Mitigated by:
   markers come verbatim from the lock (uv wrote them), fixture tests pin the semantics, and
   the unevaluable-marker path fails loudly instead of guessing.
-- *Exemption rot* — divergences parked as exemptions and forgotten. Mitigated by: shrink-only
-  count, mandatory TD reference per directive (a dangling TD reference is itself a finding),
-  and the review-protocol MAJOR tripwire already covering every edit to these files.
+- *Exemption rot* — divergences parked as exemptions and forgotten. Mitigated by: the
+  shrink-only count enforced by the checker itself, the mandatory TD reference per
+  directive (a dangling TD reference is itself a finding), and pin-line changes remaining
+  covered by the review-protocol version-change tripwire (directive edits are comment-only
+  and rely on the checker's enforcement, not the tripwire).
 - *Floors-job nondeterminism* — transitives resolve to newest, so PyPI drift can break the
   job for reasons outside any diff (same class as the existing constraints job, narrower
   surface). Mitigated by: D2's committed-variant escalation path, and the failure-handling
