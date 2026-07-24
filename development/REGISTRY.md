@@ -23,12 +23,13 @@ is delivered ad hoc and never committed (the row says so). Numbers are strictly
 monotonic, never reused; gaps are never backfilled — 0015–0019 stay open forever. On a
 collision, the first-registered number wins and the latecomer takes the next free one.
 One number per work unit — four digits since work unit 0050, numeric values preserved
-from the three-digit scheme (TD-50.1, ADR-0006) — shared by its
-proposal/spec/plan/report files (`<kind>-<NNNN>-<kebab-slug>`); single-kind documents
-consume one number. ADRs are no longer registered here: they number independently in
+from the three-digit scheme (TD-50.1, ADR-0006) — shared by the
+proposal/spec/plan/report files in its `work/<NNNN>-<slug>/` folder (bare-kind filenames,
+TD-54.1/ADR-0007; formerly `<kind>-<NNNN>-<kebab-slug>`, bridged in §2d); single-kind
+documents consume one number. ADRs are no longer registered here: they number independently in
 `development/ADRs/` (index: `ADRs/README.md`); the former ADR rows 043–048 remapped to
 ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
-**Next free number: 0056.**
+**Next free number: 0058.**
 
 | NNNN | slug | kinds | status |
 |---|---|---|---|
@@ -77,6 +78,8 @@ ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
 | 0053 | project-rename-icon-sc | spec + plan + report | executed |
 | 0054 | work-unit-folders | spec + plan + report | this work unit |
 | 0055 | push-guardrail-relaxation | report | owner-directed config change (plan ad hoc, not committed); both configs applied 2026-07-22, pending merge |
+| 0056 | pin-discipline-verification | proposal | proposed |
+| 0057 | python-floor-3-12 | proposal | proposed (owner-directed 2026-07-24; sequenced after 0056) |
 
 **Slug rename (work 0052, TD-52.3):** 0052's slug was `parallel-verification-gates`
 until 2026-07-17 — the name under which its proposal, spec and plan were merged to main, and
