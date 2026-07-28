@@ -11,15 +11,21 @@ write is DENIED when NNNN is frozen, so a retired id can never be re-created or 
 (writing there reads as reviving history), while authoring the in-flight unit's spec and
 brand-new ids at the frontier stays free.
 
-**NNNN is frozen when** either holds:
-  * ``NNNN < max_id`` — below the frontier (covers every consumed id and the never-
-    allocated gaps, e.g. 0015-0019); or
-  * the register has a row for NNNN whose status is not ``pending`` — i.e. the unit is
-    ``executed``/``accepted-roadmap``. This is what keeps the newest *completed* id frozen
-    in the quiet window before the next one is allocated; without it the last row would
-    stay writable purely by virtue of being the maximum.
-Anything else — the in-flight (``pending``) unit, or an unallocated id at/above the
-frontier — is allowed.
+**The register decides whenever it has a row for NNNN** (it always does for an allocated
+id — a number is allocated *by* adding the row). NNNN is then writable iff its status is
+one of the open states in :data:`_OPEN_STATUSES` — ``pending`` (in flight), ``proposed``
+(a proposal graduating to its spec), ``accepted-roadmap`` (a phase outline doing the same)
+— and frozen otherwise (``executed`` and every merged-unit status).
+
+**The id frontier is only the fallback**, for an id the register does not mention at all:
+such an id is frozen when ``NNNN < max_id``, which covers the never-allocated gaps (e.g.
+0015-0019) while leaving brand-new ids at/above the frontier free.
+
+The frontier must not outrank the register, because proposals are allocated *ahead* of
+the specs that graduate from them: while spec 0056 is being authored, folder
+``0057-python-floor-3-12/`` already exists (0057 is sequenced after 0056) and pushes
+``max_id`` to 57, so a bare ``NNNN < max_id`` test froze exactly the spec the workflow
+was meant to be writing. Status is the precise instrument; the frontier is the backstop.
 
 Contract: reads the PreToolUse payload on stdin; prints a deny JSON, or stays silent
 (neutral) so normal permissions apply. **Fails open** — any error or ambiguity is neutral —
@@ -50,6 +56,10 @@ _ID_RE = re.compile(r"^(\d{4})-")
 _NEXTFREE_RE = re.compile(r"Next free number:\s*(\d+)")
 #: `| 0051 | kebab-and-flat-reports | plan + report | executed |`
 _ROW_RE = re.compile(r"^\|\s*(\d{4})\s*\|[^|]*\|[^|]*\|\s*([^|]*?)\s*\|\s*$", re.MULTILINE)
+#: REGISTRY §1 statuses that leave a unit open for spec authoring. Matched as a prefix, so
+#: the parenthetical tails real rows carry ("proposed (owner-directed 2026-07-24; sequenced
+#: after 0056)") are covered. Deliberately an allowlist: an unrecognised status freezes.
+_OPEN_STATUSES = ("pending", "proposed", "accepted-roadmap")
 #: Utilities that write a path argument. Over-inclusive on purpose: wrongly refusing to `cp`
 #: a frozen spec is a nuisance; wrongly letting one be rewritten is the bug. `sed` only
 #: counts with -i — plain `sed file` reads.
@@ -95,13 +105,18 @@ class _Frontier:
         self.max_id: int | None = max(ids) if ids else None
 
     def is_frozen(self, spec_id: int) -> bool:
+        status = self.status.get(spec_id)
+        if status is not None:
+            # The register is the authority wherever it speaks: an allocated-but-unfinished
+            # unit is the one spec you are meant to be writing, no matter where the frontier
+            # sits (proposals are allocated ahead of their specs, so the frontier routinely
+            # overshoots — see the module docstring).
+            return not status.startswith(_OPEN_STATUSES)
         if self.max_id is None:
             return False  # nothing to compare against — stay neutral
-        if spec_id < self.max_id:
-            return True
-        status = self.status.get(spec_id)
-        # An allocated-but-unfinished unit is the one spec you are meant to be writing.
-        return status is not None and not status.startswith("pending")
+        # No row at all: an unallocated id. Below the frontier it is a never-allocated gap
+        # (0015-0019); at or above it, it is the next number and stays free.
+        return spec_id < self.max_id
 
     def advice(self) -> int:
         if self.next_free is not None:
