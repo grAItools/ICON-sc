@@ -1,4 +1,10 @@
-**Status:** proposed (living until graduated → spec 0056; number allocated in `REGISTRY.md` §1).
+**Status:** graduated 2026-07-26 → `spec.md` (this folder). The spec is the contract from here
+on; where the two differ, the spec governs (`AGENTS.md` authority order). Divergences decided
+at graduation: Item B ships as its own `.github/workflows/floors.yml` with three legs
+(every-PR reduced, path-triggered full, daily cron opening an issue on failure) rather than a
+job inside `test-cpu.yml`; D2 is settled on the on-the-fly `lowest-direct` variant; and the
+`# check-family:` directive is added to the frozen surface. Number allocated in
+`REGISTRY.md` §1.
 
 # 0056 — Pin-discipline verification: lock↔constraints consistency + declared-floors testing
 
