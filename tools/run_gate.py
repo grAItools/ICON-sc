@@ -83,7 +83,7 @@ class Partition:
 #: The four partitions, disjoint since 0052 Item A. No worker counts, no `--dist`: every
 #: partition runs in a single process (0052 Amendment 4).
 PARTITIONS: dict[str, Partition] = {
-    "fast": Partition("fast", "not gpu and not slow and not data", False, "696p/1s"),
+    "fast": Partition("fast", "not gpu and not slow and not data", False, "707p/1s"),
     "slow-nodata": Partition("slow-nodata", "slow and not gpu and not data", False, "31p"),
     "data-noslow": Partition("data-noslow", "data and not slow and not gpu", True, "43p"),
     "data-slow": Partition("data-slow", "data and slow and not gpu", True, "76p/1s"),

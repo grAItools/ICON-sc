@@ -46,11 +46,11 @@ the same commit (the ruff-format file count moves with any new file):
 
 | Command | Baseline |
 |---|---|
-| fast (`not gpu and not slow and not data`) | 696 passed, 1 skipped (mpi), ~2:28 warm (was 739/1 and ~13–15 min under the old expression, which double-ran the 43 `data` tests — work unit 0052) |
+| fast (`not gpu and not slow and not data`) | 707 passed, 1 skipped (mpi), ~2:28 warm (696 before work unit 0056 added the 11 `test_spec_freeze_guard.py` cases; was 739/1 and ~13–15 min under the old expression, which double-ran the 43 `data` tests — work unit 0052) |
 | slow, no data | 31 passed, ~6:44 |
 | data, not slow | 43 passed, ~6:21 (6:21–>10:00 observed: page-cache bound) |
 | data and slow | 76 passed, 1 skipped, ~33:32 |
-| ruff check / format | `All checks passed!` / `175 files already formatted` |
+| ruff check / format | `All checks passed!` / `176 files already formatted` |
 | mypy | `Success: no issues found in 50 source files` |
 | lint-imports | `Contracts: 2 kept, 0 broken` |
 
