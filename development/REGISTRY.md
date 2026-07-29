@@ -78,7 +78,7 @@ ADRs 0000–0005 (§2b) and their work ids stay consumed, never reused.
 | 0053 | project-rename-icon-sc | spec + plan + report | executed |
 | 0054 | work-unit-folders | spec + plan + report | this work unit |
 | 0055 | push-guardrail-relaxation | report | owner-directed config change (plan ad hoc, not committed); both configs applied 2026-07-22, pending merge |
-| 0056 | pin-discipline-verification | proposal + spec | pending (spec accepted; implementation not started) |
+| 0056 | pin-discipline-verification | proposal + spec + plan | pending (spec + plan frozen; implementation not started) |
 | 0057 | python-floor-3-12 | proposal | proposed (owner-directed 2026-07-24; sequenced after 0056) |
 
 **Slug rename (work 0052, TD-52.3):** 0052's slug was `parallel-verification-gates`
